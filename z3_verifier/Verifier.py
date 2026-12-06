@@ -7,6 +7,7 @@ from EGraph.ENode import ENode
 from primitives.Primitive import Primitive
 from enums.categories import Category
 from enums.smt_types import PrimitiveType
+from enums.node_types import NodeType
 
 class Verifier:
 
@@ -26,7 +27,7 @@ class Verifier:
 
     kb_dates = {}
 
-    def __init__(self, op: Primitive, children_ver: List[Verifier], children_nodes: List[ENode]):
+    def __init__(self, op: Primitive, children_ver: List[Verifier], children_nodes: List[ENode], node_type: NodeType):
 
         self.solver = z3.Solver()
 
@@ -34,10 +35,11 @@ class Verifier:
         self.constants = {}
         self.assertions = {}
 
-        self.add_variable(op, children_ver, children_nodes)
+        if node_type == NodeType.PARAM:
+            self.add_variable(op, children_ver, children_nodes)
 
     def print_debug(self):
-        print(f'Expression: {self.expr}')
+        #print(f'Expression: {self.expr}')
 
         for assertion in self.solver.assertions():
             print("Assertion:", assertion)
@@ -73,7 +75,7 @@ class Verifier:
     def apply_cast(cls, z3_rep: str, expr, child_expr=None):
         target = expr if expr is not None else child_expr
 
-        if z3_rep == "int_to_str":
+        if z3_rep == "int_to_str" or z3_rep == "int_to_date":
             # yyyyMMdd int (or string) -> 'yyyy-MM-dd' string
             if z3.is_int(target):
                 return cls.yyyymmdd_int_to_iso_str(target)
@@ -131,6 +133,7 @@ class Verifier:
                 PrimitiveType.TYPE_INT.value: z3.Int,
                 PrimitiveType.TYPE_STRING.value: z3.String,
                 PrimitiveType.TYPE_DATE.value: z3.String,
+                PrimitiveType.TYPE_TIMESTEMP.value: z3.String,
                 PrimitiveType.TYPE_BOOLEAN.value: z3.Bool,
                 PrimitiveType.TYPE_FLOAT.value: z3.Real,
             }
@@ -160,7 +163,7 @@ class Verifier:
 
             z3_rep = op.z3_rep
 
-            print(f'child Expr: {child_ver.expr}, {child.z3_rep}')
+            #print(f'child Expr: {child_ver.expr}, {child.z3_rep}')
 
             if child.category == Category.DATE_NAMESPACE and child.z3_rep != 'plus_minus_unit':
                 if z3_rep in ('year', 'month', 'day'):
@@ -212,6 +215,7 @@ class Verifier:
                 length_expr = child_exprs[0]
                 str_expr = child_exprs[1]
                 # Z3 SubString takes (string, offset, length)
+                print(f'child_exprs: {child_exprs}')
                 self.expr = z3.SubString(str_expr, 0, length_expr)
 
             elif z3_rep == 'endstring':

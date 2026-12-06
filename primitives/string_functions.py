@@ -49,8 +49,8 @@ class StringFunctionRegistry(BasePrimitiveRegistry):
         arg_types = [(PrimitiveType.TYPE_STRING, True), (PrimitiveType.TYPE_INT, False), (PrimitiveType.TYPE_INT, False)]
         category = Category.STRING_FUNCTION
 
-        pyspark_str = f"F.substring({{0}}, {{1}}, {{2}})"
-        python_eval = lambda args, _: args[0][args[1]:args[1]+args[2]] if len(args) == 3 else None
+        pyspark_str = f"F.substring({{2}}, {{0}}, {{1}})"
+        python_eval = lambda args, _: args[2][args[0]:args[0]+args[1]] if len(args) == 3 else None
         semantics = FuncSemantics(
             name=f"substring",
             target_type=PrimitiveType.TYPE_STRING,

@@ -44,7 +44,7 @@ class EGraph:
     def canonicalize(self, node: ENode) -> ENode:
         """Definition 2.2: canonicalize(f(a1, a2, ...)) = f(find(a1), find(a2), ...)."""
         canon_children = tuple(self.U.find(c) for c in node.children)
-        return ENode(node.op, canon_children)
+        return ENode(node.op, children=canon_children, node_type=node.node_type)
 
     # Example of add execution:
     # For expression (x + 0) * y
@@ -54,6 +54,7 @@ class EGraph:
             return self.U.find(self.H[node])
 
         eclass_id = self.U.make_set()
+        print(f'Node: {node} | New EClass ID: {eclass_id}')
         self.H[node] = eclass_id
         self.M[eclass_id] = {node}
         self.class_data[eclass_id] = {"type": None, "score": float("inf")}
@@ -165,7 +166,10 @@ class EGraph:
             for child_id in enode.children:
                 child_sem = self.S[child_id]
                 children.append(child_sem)
+            print(f'children: {children}')
             self.S[eclass_id] = enode.get_semantic(children)
+
+        print(self.S)
 
     def fill_verifier(self, eclass_id: int, enode: ENode):
 
@@ -180,7 +184,8 @@ class EGraph:
 
                 child_ver = self.V[child_id]
                 children_ver.append(child_ver)
-            self.V[eclass_id] = Verifier(enode.op, children_ver, children_nodes)
+            print(f'ENode: {enode}')
+            self.V[eclass_id] = Verifier(enode.op, children_ver, children_nodes, enode.node_type)
 
     # def fill_pyspark_repr(self, enode: ENode):
 

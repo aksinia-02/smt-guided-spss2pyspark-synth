@@ -43,7 +43,8 @@ class Primitive:
         return (return_type, self.python_eval(args, {}))
 
     def get_semantic(self, params: List[Tuple[PrimitiveType, str]]):
-        print(f'Params: {params}')
+
+        print(f'params: {params}')
 
         if isinstance(self.semantics, DateSemantics):
 
@@ -70,13 +71,17 @@ class Primitive:
 
         elif isinstance(self.semantics, FuncSemantics):
             eval_children = [child[1] for child in params]
+            print(eval_children)
             print(f'Evaluated children: {eval_children}')
             if self.python_eval is not None:
                 try:
-                    result = self.python_eval(eval_children, {})
+                    return (self.semantics.target_type, self.python_eval(eval_children, {}))
                 except (TypeError, ValueError, IndexError):
-                    eval_children.reverse()
-                    result = self.python_eval(eval_children, {})
+                    reversed_children = list(reversed(eval_children))
+                    try:
+                        return (self.semantics.target_type, self.python_eval(reversed_children, {}))
+                    except (TypeError, ValueError, IndexError):
+                        return (self.semantics.target_type, self.name)
 
                 return (self.semantics.target_type, result)
             else:

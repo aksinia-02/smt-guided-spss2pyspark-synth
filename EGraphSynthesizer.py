@@ -9,6 +9,7 @@ from ContextAwareSynthesizer import SPSSASTVisitor
 
 from enums.smt_types import DateType, PrimitiveType
 from enums.categories import Category
+from enums.node_types import NodeType
 
 from primitives.composite_registry import MasterPrimitiveRegistry
 from SPSSExpressionParser import ParamNode, FunctionCallNode, BinaryOpNode, LiteralNode, FieldNode
@@ -76,7 +77,7 @@ class EGraphSynthesizer:
 
         logger.debug("##########       Construction EGraph       ##########")
         self.available_columns = available_columns
-        root_id = self.ingest_spss_ast(egraph, spss_ast, expected_type)
+        root_id = self.ingest_spss_ast(egraph, spss_ast, expected_type)[0]
         egraph.root_id = root_id
 
         logger.debug(egraph)
@@ -95,6 +96,8 @@ class EGraphSynthesizer:
 
         extractor = EGraphExtractor(egraph, self.primitives)
         result = extractor.extract_best()
+        print(egraph)
+        print(root_id)
         root_id = egraph.U.find(root_id)
 
         expressions = extractor.extract_all()
@@ -114,18 +117,19 @@ class EGraphSynthesizer:
         """Recursively populates the e-graph from an SPSS AST node."""
 
         #logger.debug(f"Entering {func.__name__} | Node: {node}, Expected Type: {expected_type}")
+        print(f" Node: {node}, Expected Type: {expected_type}")
 
         if isinstance(node, ParamNode):
             decoded_spec = self.decoder.decode(node.name)
 
             child_id = None
             if decoded_spec.amount is not None:
-                child_id = egraph.add(ENode(op=self.primitives.return_primitive_for_literal(decoded_spec.amount), children=()))
+                child_id = egraph.add(ENode(op=self.primitives.return_primitive_for_literal(decoded_spec.amount), node_type=NodeType.PARAM, children=()))
 
             candidates = self.matcher.filter_candidates(decoded_spec, self.primitives.date_primitives)
             best_prim = candidates[0][0]
 
-            cand_enode = ENode(op=best_prim, children=(child_id,) if child_id is not None else ())
+            cand_enode = ENode(op=best_prim, node_type=NodeType.PARAM, children=(child_id,) if child_id is not None else ())
             cand_id = egraph.add(cand_enode)
 
             log_primitive("Best primitive found", best_prim, level=logging.INFO)
@@ -138,45 +142,73 @@ class EGraphSynthesizer:
 
                 cast_func = self.primitives.match_type(best_prim.return_type[0], expected_type, data_rep=best_prim.semantics.date_rep)
                 log_list("Cast functions found", cast_func, level=logging.INFO)
-                cand_id = egraph.add(ENode(op=cast_func[0], children=(cand_id,)))
+                cand_id = egraph.add(ENode(op=cast_func[0], node_type=NodeType.PARAM, children=(cand_id,)))
 
             #egraph.add(ENode(op=cast_func[0], children=(cand_id,)))
-            return cand_id
+            return cand_id, NodeType.PARAM
             #return egraph.U.find(cand_id)
 
         elif isinstance(node, LiteralNode):
             literal_primitive = self.primitives.return_primitive_for_literal(node.value)
-            return egraph.add(ENode(op=literal_primitive))
+            return egraph.add(ENode(op=literal_primitive, node_type=NodeType.PARAM, children=())), NodeType.PARAM
 
         elif isinstance(node, BinaryOpNode):
 
-            left_id = self.ingest_spss_ast(egraph, node.left, expected_type)
-            left_type = next(iter(egraph.M[left_id])).op.return_type[0]
-            right_id = self.ingest_spss_ast(egraph, node.right, expected_type)
+            left_id, left_type = self.ingest_spss_ast(egraph, node.left, expected_type)
+            left_type_1 = next(iter(egraph.M[left_id])).op.return_type[0]
+            right_id, right_type = self.ingest_spss_ast(egraph, node.right, expected_type)
 
 
-            plus_func = self.primitives.get_binary_function(left_type, node.op)
-            return egraph.add(ENode(op=plus_func, children=(left_id, right_id)))
+            plus_func = self.primitives.get_binary_function(left_type_1, node.op)
+            node_type = NodeType.get_type({left_type, right_type})
+            return egraph.add(ENode(op=plus_func, node_type=node_type, children=(left_id, right_id))), node_type
 
         elif isinstance(node, FunctionCallNode):
             fn_name = node.name.lower()
             func = self.primitives.get_function_by_name(fn_name)
 
-            log_primitive("Function found", func, level=logging.INFO)
-
-            rewrite_cast = False
-
-            arg_types = func.arg_types
-
             child_ids: Tuple[int, ...] = ()
-            for i, arg in enumerate(node.args):
+            child_types: set[NodeType] = set()
 
-                exp_child_type = PrimitiveType.get_type_by_value(arg_types[i][0])
-                child_id = self.ingest_spss_ast(egraph, arg, exp_child_type)
-                child_ids += (child_id,)
+            if func:
 
-                if isinstance(arg, ParamNode):
-                    rewrite_cast = True
+                log_primitive("Function found", func, level=logging.INFO)
+
+                arg_types = func.arg_types
+
+                for i, arg in enumerate(node.args):
+
+                    exp_child_type = PrimitiveType.get_type_by_value(arg_types[i][0])
+                    child_id, child_type = self.ingest_spss_ast(egraph, arg, exp_child_type)
+                    child_ids += (child_id,)
+                    child_types.add(child_type)
+
+                    if isinstance(arg, ParamNode):
+                        rewrite_cast = True
+            else:
+
+                if 'to_' in fn_name:
+                    type_name = fn_name.split('to_')[1]
+                    exp_child_type = PrimitiveType.get_type_by_value(type_name)
+                    #for i, arg in enumerate(node.args):
+                    
+                    child_id, child_type = self.ingest_spss_ast(egraph, node.args[0], exp_child_type)
+                    child_types.add(child_type)
+
+                    if isinstance(node.args[0], ParamNode):
+                        return child_id, NodeType.PARAM
+
+                    type_child = next(iter(egraph.M.get(child_id))).op.return_type
+                    child_ids += (child_id,)
+
+                    if type_child[0] == exp_child_type:
+                        return child_id, child_type
+                    
+                    print(f'cast_from_{type_child[0]}_to_{type_name}')
+
+                    func = self.primitives.get_function_by_name(f'cast_from_{type_child[0]}_to_{type_name}')
+                else:
+                    raise("The function is not found!")
 
             # print(f'Reqrite cast {rewrite_cast}') 
             
@@ -189,8 +221,8 @@ class EGraphSynthesizer:
             #     self.ingest_spss_ast(egraph, arg, expected_type) # TODO replace with expected_type inference based on function signature
             #     for arg in node.args
             # )
-
-            return egraph.add(ENode(op=func, children=child_ids))
+            node_type = NodeType.get_type(child_types)
+            return egraph.add(ENode(op=func, node_type=node_type, children=child_ids)), node_type
 
         elif isinstance(node, FieldNode):
 
@@ -199,8 +231,7 @@ class EGraphSynthesizer:
                 raise ValueError(f"Field '{node.name}' not found in available columns.")
 
             field_primitive = self.primitives.return_primitive_for_field(node.name, field_type)
-            return egraph.add(ENode(op=field_primitive))
-
-            return egraph.add(ENode(op=func, children=child_ids))
+            id_return = egraph.add(ENode(op=field_primitive, node_type=NodeType.COL, children=()))
+            return id_return, NodeType.COL
 
         raise TypeError(f"Unknown node type: {type(node)}")

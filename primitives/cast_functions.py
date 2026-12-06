@@ -92,7 +92,7 @@ class CastFunctionRegistry(BasePrimitiveRegistry):
 
         pyspark_str = f"F.to_date({{0}}.cast(t.StringType()), 'yyyyMMdd')"
         #pyspark_str = lambda args: f"F.to_date({args[0]}.cast(t.StringType()), 'yyyyMMdd')"
-        python_eval = lambda args, _: datetime.strptime(str(args[0]), '%Y%m%d').strftime('%Y-%m-%d')
+        python_eval = lambda args, _: datetime.strptime(str(args[0]), '%Y%m%d').date()
         z3_rep = f"int_to_date"
 
         semantics = FuncSemantics(
@@ -125,7 +125,7 @@ class CastFunctionRegistry(BasePrimitiveRegistry):
         self.add_primitive(name, return_type, arg_types, category, semantics, pyspark_str, python_eval=python_eval, z3_rep=z3_rep, func=True)
 
         ## String to Date
-        name = f"cast_from_string_to_date"
+        name = f"cast_from_str_to_date"
         return_type = (DateType.TYPE_DATE, True)
         arg_types = [(DateType.TYPE_STRING, True)]
         category = Category.CAST_TYPE
@@ -136,11 +136,33 @@ class CastFunctionRegistry(BasePrimitiveRegistry):
         z3_rep = f"str_to_date"
 
         semantics = FuncSemantics(
-            name=f"cast_from_string_to_date",
+            name=f"cast_from_str_to_date",
             target_type=DateType.TYPE_DATE,
             import_type=DateType.TYPE_STRING,
             weight=20,
             date_rep = True
+        )
+        self.add_primitive(name, return_type, arg_types, category, semantics, pyspark_str, python_eval=python_eval, z3_rep=z3_rep, func=True)
+
+        name = "cast_from_timestamp_to_date"
+        return_type = (DateType.TYPE_DATE, True)
+        arg_types = [(PrimitiveType.TYPE_TIMESTEMP, True)]
+        category = Category.CAST_TYPE
+
+        pyspark_str = "F.to_date({0})"
+        python_eval = lambda args, _: (
+            args[0].date()
+            if hasattr(args[0], "date")
+            else datetime.strptime(str(args[0])[:10], "%Y-%m-%d").date()
+        )
+        z3_rep = "timestamp_to_date"
+
+        semantics = FuncSemantics(
+            name="cast_from_timestamp_to_date",
+            target_type=DateType.TYPE_DATE,
+            import_type=PrimitiveType.TYPE_TIMESTEMP,
+            weight=20,
+            date_rep=True,
         )
         self.add_primitive(name, return_type, arg_types, category, semantics, pyspark_str, python_eval=python_eval, z3_rep=z3_rep, func=True)
 

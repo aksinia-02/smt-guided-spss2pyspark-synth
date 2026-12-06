@@ -51,6 +51,7 @@ class PrimitiveType(Enum):
     TYPE_BOOLEAN = "bool"
     TYPE_ANY = "any"
     TYPE_FLOAT = "float"
+    TYPE_TIMESTEMP = "timestamp"
 
     def __str__(self) -> str:
         return self.value

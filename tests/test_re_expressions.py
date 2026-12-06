@@ -12,7 +12,7 @@ from pathlib import Path
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
 
-def test_re_expressions(file_paths, file_arg=None):
+def test_re_expressions(file_paths, file_arg=None, n=1):
     decoded_questions = []
 
     raw_path = Path(file_arg or "examples.json")
@@ -23,11 +23,9 @@ def test_re_expressions(file_paths, file_arg=None):
         items = json.load(f)
 
     for index, item in enumerate(items):
-        if index < 3:
+        if index != n:
             continue
 
-        if index != 3:
-            continue
         expression, available_columns = item[0], item[1]
         print(expression)
         print(available_columns)

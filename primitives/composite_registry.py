@@ -180,7 +180,9 @@ class MasterPrimitiveRegistry:
         arg_types = []
         category = Category.LITERAL
 
-        pyspark_str = BasePrimitiveRegistry.make_pyspark_formatter(f"{literal}", arg_types)
+        value_python = literal if final_type == PrimitiveType.TYPE_INT else f"'{literal}'"
+
+        pyspark_str = BasePrimitiveRegistry.make_pyspark_formatter(f"{value_python}", arg_types)
 
         semantics = LiteralSemantics(
             name=f"{literal}",
@@ -262,19 +264,19 @@ class MasterPrimitiveRegistry:
                     param_flag = True
                     result = date_prim.get_semantic_prim(children)
                     #result_eval = 
-            # print(f'f result: {date_prim}')
+            print(f'f result: {result}, {semantic}')
 
             if result[0] == semantic[0]:
-                # print('FOUND')
+                print('FOUND')
                 # print(result)
                 # print('FOR')
                 # print(semantic)
 
                 if result == semantic:
-                    # print('FOUND')
-                    # print(result)
-                    # print('FOR')
-                    # print(semantic)
+                    print('FOUND')
+                    print(result)
+                    print('FOR')
+                    print(semantic)
                     results.add(((date_prim,), param_flag))
                     #return [date_prim], param_flag
 
