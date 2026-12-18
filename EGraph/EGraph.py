@@ -46,6 +46,12 @@ class EGraph:
         canon_children = tuple(self.U.find(c) for c in node.children)
         return ENode(node.op, children=canon_children, node_type=node.node_type)
 
+    def _canon_ver(self, class_id: int) -> Verifier:
+        return self.V[self.U.find(class_id)]
+
+    def _canon_sem(self, class_id: int) -> SemanticSpec:
+        return self.S[self.U.find(class_id)]
+
     # Example of add execution:
     # For expression (x + 0) * y
     def add(self, node: ENode) -> int:
@@ -120,72 +126,58 @@ class EGraph:
 
         print(f"Merging EClass {old_root} into EClass {new_root}")
 
-        # Combine nodes in equivalence M
-        self.M[new_root].update(self.M[old_root])
-        del self.M[old_root]
+        # # Combine nodes in equivalence M
+        # self.M[new_root].update(self.M[old_root])
+        # del self.M[old_root]
 
-        if old_root in self.V:
-            del self.V[old_root]
+        # if old_root in self.V:
+        #     del self.V[old_root]
 
-        # if self.merging_counter == 7:
-        #     raise Exception("Merging EClasses 4 and 16 is not allowed.")
+        self.M.setdefault(new_root, set()).update(self.M.get(old_root, set()))
+        self.M.pop(old_root, None)
 
-        # # 1. Move and canonicalize ENodes into new_root
-        # combined_nodes = set()
-        # for node in self.M.get(new_root, set()) | self.M.get(old_root, set()):
-        #     canon_node = self.canonicalize(node)
-        #     combined_nodes.add(canon_node)
-        #     self.H[canon_node] = new_root
+        # 2. Keep metadata, semantic, and verifier maps aligned with new_root
+        if new_root not in self.S and old_root in self.S:
+            self.S[new_root] = self.S[old_root]
+        self.S.pop(old_root, None)
 
-        # self.M[new_root] = combined_nodes
-        # self.M.pop(old_root, None)
+        if new_root not in self.class_data and old_root in self.class_data:
+            self.class_data[new_root] = self.class_data[old_root]
+        self.class_data.pop(old_root, None)
 
-        # # 2. Keep S and class_data aligned with new_root
-        # if new_root not in self.S and old_root in self.S:
-        #     self.S[new_root] = self.S[old_root]
-        # self.S.pop(old_root, None)
-
-        # if new_root not in self.class_data and old_root in self.class_data:
-        #     self.class_data[new_root] = self.class_data[old_root]
-        # self.class_data.pop(old_root, None)
-
-        # self.V.pop(old_root, None)
+        if new_root not in self.V and old_root in self.V:
+            self.V[new_root] = self.V[old_root]
+        self.V.pop(old_root, None)
 
         # # 3. Repair parent nodes / hashcons collisions (congruence)
-        # self.rebuild()
+        self.rebuild()
 
         #return new_root
         return True
 
     def fill_semanctic(self, eclass_id: int, enode: ENode):
 
-        sem = self.S.get(eclass_id)
-
-        if sem is None:
-            children = []
-            for child_id in enode.children:
-                child_sem = self.S[child_id]
-                children.append(child_sem)
-            print(f'children: {children}')
-            self.S[eclass_id] = enode.get_semantic(children)
+        canon_id = self.U.find(eclass_id)
+        if self.S.get(canon_id) is None:
+            children = [self._canon_sem(child_id) for child_id in enode.children]
+            print(f"children: {children}")
+            self.S[canon_id] = enode.get_semantic(children)
 
         print(self.S)
 
     def fill_verifier(self, eclass_id: int, enode: ENode):
 
-        z3_ver = self.V.get(eclass_id)
-
-        if z3_ver is None:
+        canon_id = self.U.find(eclass_id)
+        if self.V.get(canon_id) is None:
             children_ver = []
             children_nodes = []
             for child_id in enode.children:
-                node = next(iter(self.M[child_id]))
-                children_nodes.append(node) 
-
-                child_ver = self.V[child_id]
-                children_ver.append(child_ver)
-            print(f'ENode: {enode}')
-            self.V[eclass_id] = Verifier(enode.op, children_ver, children_nodes, enode.node_type)
+                canon_child = self.U.find(child_id)
+                node = next(iter(self.M[canon_child]))
+                children_nodes.append(node)
+                children_ver.append(self.V[canon_child])
+            print(f"ENode: {enode}")
+            self.V[canon_id] = Verifier(enode.op, children_ver, children_nodes, enode.node_type)
 
     # def fill_pyspark_repr(self, enode: ENode):
 
@@ -289,6 +281,14 @@ class EGraph:
         root = self.U.find(class_id)
         for node in self.M.get(root, ()):
             if node.op.name == target_op_name:
+                return node
+        return None
+
+    def find_node_in_class_by_category(self, class_id, category):
+        root = self.U.find(class_id)
+        for node in self.M.get(root, ()):
+            print(node)
+            if node.op.category == category:
                 return node
         return None
 

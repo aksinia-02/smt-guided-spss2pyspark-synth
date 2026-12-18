@@ -32,7 +32,7 @@ class BasePrimitiveRegistry(ABC):
             formatted_args = []
             for raw_arg, (date_type, is_column), is_col in zip(args, arg_specs, child_is_cols):
                 # If the template already wrapped it or it's a raw column reference, handle here:
-                if is_column is not None and is_column != is_col:
+                if is_column is not None and is_col is not None and is_column != is_col:
                     formatted_args.append(f"F.lit({raw_arg})")
                 else:
                     formatted_args.append(str(raw_arg))

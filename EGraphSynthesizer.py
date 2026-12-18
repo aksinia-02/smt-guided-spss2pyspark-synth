@@ -226,11 +226,20 @@ class EGraphSynthesizer:
 
         elif isinstance(node, FieldNode):
 
-            field_type = self.available_columns.get(node.name)
-            if not field_type:
-                raise ValueError(f"Field '{node.name}' not found in available columns.")
+            print(self.available_columns)
 
-            field_primitive = self.primitives.return_primitive_for_field(node.name, field_type)
+            if node.name == "@FIELD":
+                el = next(iter(self.available_columns.items()))
+                field_type = el[1]
+                name = el[0]
+            else:
+
+                field_type = self.available_columns.get(node.name)
+                name = node.name
+                if not field_type:
+                    raise ValueError(f"Field '{node.name}' not found in available columns.")
+
+            field_primitive = self.primitives.return_primitive_for_field(name, field_type)
             id_return = egraph.add(ENode(op=field_primitive, node_type=NodeType.COL, children=()))
             return id_return, NodeType.COL
 

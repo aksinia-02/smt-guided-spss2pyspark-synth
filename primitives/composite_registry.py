@@ -264,7 +264,6 @@ class MasterPrimitiveRegistry:
                     param_flag = True
                     result = date_prim.get_semantic_prim(children)
                     #result_eval = 
-            print(f'f result: {result}, {semantic}')
 
             if result[0] == semantic[0]:
                 print('FOUND')

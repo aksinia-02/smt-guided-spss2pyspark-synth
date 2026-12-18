@@ -6,6 +6,7 @@ from primitives.Semantics import LiteralSemantics, DateSemantics
 from primitives.composite_registry import MasterPrimitiveRegistry
 
 from enums.categories import Category
+from enums.smt_types import PrimitiveType, DateType
 
 import logging
 from logger.logger import logger, log_primitive, log_list
@@ -24,6 +25,7 @@ class RewriteRule:
 
             #for enode in enodes:
             enode = next(iter(enodes))
+            
             print(f'Enode: {enode} | Semantic: {semantic} | EClass ID: {eclass_id}')
             if enode.op.category == Category.STRING_FUNCTION and enode.node_type == NodeType.PARAM:
                 logger.debug(f"Entering first rule | Node: {enode}")
@@ -48,10 +50,12 @@ class RewriteRule:
                             child_id = egraph.add(ENode(op=eq_prims[0], node_type=NodeType.PARAM, children=()))
 
                         if n == 1:
-                            changed = egraph.merge(eclass_id, child_id)
+                            if egraph.merge(eclass_id, child_id):
+                                changed = True
                         else:
                             cast_id = egraph.add(ENode(op=eq_prims[1], node_type=NodeType.PARAM, children=(child_id,)))
-                            changed = egraph.merge(eclass_id, cast_id)
+                            if egraph.merge(eclass_id, cast_id):
+                                changed = True
 
             if enode.op.category == Category.CAST_TYPE:
                 logger.debug(f"Entering second rule | Node: {enode}")
@@ -91,10 +95,12 @@ class RewriteRule:
                         else:
                             child_id = egraph.add(ENode(op=eq_prims[0], node_type=NodeType.PARAM, children=()))
                         if n == 1:
-                            changed = egraph.merge(eclass_id, child_id)
+                            if egraph.merge(eclass_id, child_id):
+                                changed = True
                         else:
                             cast_id = egraph.add(ENode(op=eq_prims[1], node_type=NodeType.PARAM, children=(child_id,)))
-                            changed = egraph.merge(eclass_id, cast_id)
+                            if egraph.merge(eclass_id, cast_id):
+                                changed = True
 
             if enode.op.category == Category.ARITHMETIC:
                 logger.debug(f"Entering flip rule | Node: {enode}")
@@ -102,9 +108,18 @@ class RewriteRule:
 
 
                 if enode.op.name == "<=" or enode.op.name == '<':
+                    if enode.op.name == "<":
+                        new_id = egraph.add(
+                            ENode(
+                                op=self.primitives.get_function_by_name("+"), 
+                                node_type=enode.children[0].node_type,
+                                children=(enode.children[0], enode.children[0])
+                            )
+                        )
                     new_op = self.primitives.get_function_by_name(enode.op.name.replace('<', '>'))
                     new_id = egraph.add(ENode(op=new_op, node_type=enode.node_type, children=(enode.children[1], enode.children[0])))
-                    changed = egraph.merge(eclass_id, new_id)
+                    if egraph.merge(eclass_id, new_id):
+                        changed = True
 
             if enode.op.semantics.symmetric:
                 print('Found symmetric')
@@ -116,7 +131,8 @@ class RewriteRule:
             
                 new_id = egraph.add(ENode(op=new_node_op, node_type=enode.node_type, children=(child2_id, child1_id)))
                 print(f'class id: {eclass_id}, new id: {new_id}')
-                changed = egraph.merge(eclass_id, new_id)
+                if egraph.merge(eclass_id, new_id):
+                    changed = True
                 print(f'Changed {changed}')
 
             if enode.op.category == Category.CONDITION:
@@ -136,11 +152,25 @@ class RewriteRule:
                         new_op = self.primitives.get_function_by_name('between')
                         if child_1_1_id == child_2_2_id:
                             new_id = egraph.add(ENode(op=new_op, node_type=enode.node_type, children=(child_1_1_id, child_1_2_id, child_2_1_id)))
-                            changed = egraph.merge(eclass_id, new_id)
+                            if egraph.merge(eclass_id, new_id):
+                                changed = True
                         elif child_1_2_id == child_2_1_id:
                             new_id = egraph.add(ENode(op=new_op, node_type=enode.node_type, children=(child_1_2_id, child_2_2_id, child_1_1_id)))
-                            changed = egraph.merge(eclass_id, new_id)
+                            if egraph.merge(eclass_id, new_id):
+                                changed = True
                         print('Done')
+
+            if enode.op.category == Category.CAST_TYPE and enode.op.return_type[0] == PrimitiveType.TYPE_INT:
+
+                print(f'Found CAST_TYPE node with INT return type | Node: {enode}')
+                print(f'Children: {enode.children}')
+                child = egraph.find_node_in_class(enode.children[0], "startstring")
+                if child:
+                    child1, child2 = child.children
+                    print(f'Found startstring child | Node: {child} | Children: {child1}, {child2}')
+                    child = egraph.find_node_in_class_by_category(child2, Category.CAST_TYPE)
+                    print(child)
+                
 
         
         return changed
