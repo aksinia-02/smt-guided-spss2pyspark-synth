@@ -12,9 +12,10 @@ class ENode:
     op: Primitive # The operator, parameter or function represented by this node
     node_type: NodeType
     children: Tuple[int, ...] = () # The children of this node, represented by their EClass IDs
+    brackets: bool = False # Whether to wrap this node in brackets when rendering
 
     def __repr__(self):
-        return f"ENode(op={self.op.name}, children={self.children}, node_type={self.node_type})"
+        return f"ENode(op={self.op.name}, children={self.children}, node_type={self.node_type}, brackets={self.brackets})"
         #, level={self.level})"
 
     def get_semantic(self, params: List[Tuple[PrimitiveType, str]]):
@@ -24,6 +25,11 @@ class ENode:
     def _render(self, child_strings, child_is_cols):
         """Render an ENode using the already-rendered child expressions."""
         if len(self.children) == 0:
-            return self.op.to_pyspark([])
+            result = self.op.to_pyspark([])
         else:
-            return self.op.to_pyspark(list(child_strings), list(child_is_cols))
+            result = self.op.to_pyspark(list(child_strings), list(child_is_cols))
+        
+        if self.brackets:
+            result = f"({result})"
+        
+        return result

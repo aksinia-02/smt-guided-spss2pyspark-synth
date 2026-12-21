@@ -44,8 +44,6 @@ class Primitive:
 
     def get_semantic(self, params: List[Tuple[PrimitiveType, str]]):
 
-        print(f'params: {params}')
-
         if isinstance(self.semantics, DateSemantics):
 
             eval_children = [child[1] for child in params]

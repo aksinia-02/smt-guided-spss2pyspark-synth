@@ -44,7 +44,7 @@ class DatesNamespace:
 
         # next:
         self._plus_days = {k: self._BD + relativedelta(days=k) for k in range(1, 11)}
-        self._plus_weeks = {k: self._BD + relativedelta(weeks=k) for k in range(1, 5)}
+        self._plus_weeks = {k: self._BD + relativedelta(weeks=k) for k in range(1, 6)}
         self._plus_year = self._BD + relativedelta(years=1)
         self._plus_months = {
             k: self._BD + relativedelta(months=k) for k in range(1, 19)
@@ -57,7 +57,7 @@ class DatesNamespace:
         }
         # past:
         self._minus_days = {k: self._BD + relativedelta(days=-k) for k in range(1, 11)}
-        self._minus_weeks = {k: self._BD + relativedelta(weeks=-k) for k in range(1, 5)}
+        self._minus_weeks = {k: self._BD + relativedelta(weeks=-k) for k in range(1, 6)}
         self._minus_months = {
             k: self._BD + relativedelta(months=-k) for k in range(1, 19)
         }
@@ -86,7 +86,7 @@ class DatesNamespace:
         return n
 
     def _validate_week_index(self, n: int) -> int:
-        if not 1 <= n < 5:
+        if not 1 <= n < 6:
             raise ValueError("n must be between 1 and 4")
         return n
 

@@ -5,8 +5,6 @@ from EGraph.EGraph import ENode
 from EGraph.RewriteRule import RewriteRule
 from EGraph.EGraphExtractor import EGraphExtractor
 
-from ContextAwareSynthesizer import SPSSASTVisitor
-
 from enums.smt_types import DateType, PrimitiveType
 from enums.categories import Category
 from enums.node_types import NodeType
@@ -68,11 +66,6 @@ class EGraphSynthesizer:
 
     def synthesize(self, spss_ast, expected_type: DateType, available_columns: List, max_iterations: int = 1) -> str:
 
-        # visitor = SPSSASTVisitor()
-        # visitor.visit(spss_ast)
-
-        # extracted_params = visitor.params 
-
         egraph = EGraph()
 
         logger.debug("##########       Construction EGraph       ##########")
@@ -82,8 +75,6 @@ class EGraphSynthesizer:
 
         logger.debug(egraph)
         print(f'new Graph {egraph}')
-
-        #egraph.fill_init_semantic()
 
         logger.debug("##########       Rewrite EGraph       ##########")
         rewriter = RewriteRule(self.primitives)
@@ -117,7 +108,7 @@ class EGraphSynthesizer:
         """Recursively populates the e-graph from an SPSS AST node."""
 
         #logger.debug(f"Entering {func.__name__} | Node: {node}, Expected Type: {expected_type}")
-        print(f" Node: {node}, Expected Type: {expected_type}")
+        print(f"Node: {node}, Expected Type: {expected_type}")
 
         if isinstance(node, ParamNode):
             decoded_spec = self.decoder.decode(node.name)
@@ -134,7 +125,10 @@ class EGraphSynthesizer:
 
             log_primitive("Best primitive found", best_prim, level=logging.INFO)
 
-            if best_prim.return_type[0] != expected_type:
+            print('best primitive found: ', best_prim)
+            print(expected_type)
+
+            if expected_type is not None and best_prim.return_type[0] != expected_type:
 
                 # expected_type = DateType.get_type_by_value_format(expected_type, best_prim.return_type.format)
                 # print('Expected type')
@@ -161,7 +155,7 @@ class EGraphSynthesizer:
 
             plus_func = self.primitives.get_binary_function(left_type_1, node.op)
             node_type = NodeType.get_type({left_type, right_type})
-            return egraph.add(ENode(op=plus_func, node_type=node_type, children=(left_id, right_id))), node_type
+            return egraph.add(ENode(op=plus_func, node_type=node_type, children=(left_id, right_id), brackets=node.brackets)), node_type
 
         elif isinstance(node, FunctionCallNode):
             fn_name = node.name.lower()

@@ -142,6 +142,7 @@ class Verifier:
         elif op.category == Category.DATE_NAMESPACE:
 
             found = Verifier.kb_dates.get(op.z3_rep)
+            print(op.z3_rep)
 
             if callable(found):
                 if op.z3_rep == 'bd':
@@ -149,6 +150,8 @@ class Verifier:
                 else:
                     if op.z3_rep == 'dif_30_90':
                         self.expr = found(op, op.semantics.amount)
+                    elif op.z3_rep == 'unit_end_start':
+                        self.expr = found(op, None)
                     else:
                         self.expr = found(op, children_ver[0].expr)
 

@@ -9,6 +9,7 @@ class BaseSemantics(ABC):
     name: Optional[str]
     target_type: Optional[PrimitiveType]  # e.g. TYPE_DATE, TYPE_INT_YM, TYPE_INT
     symmetric: bool = False
+    associative: bool = False
 
     def __repr__(self) -> str:
         """Custom repr that prints only fields with non-None values."""
@@ -34,7 +35,8 @@ class FuncSemantics(BaseSemantics):
     import_type: Optional[DateType] = None
     weight: int = 1000
     overwrite_format: bool = False
-    date_rep: bool = False
+    date_rep: bool = False,
+    dual_name: str = None
 
 @dataclass
 class StringSemantics(BaseSemantics):

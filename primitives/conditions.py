@@ -59,6 +59,22 @@ class ConditionsRegistry(BasePrimitiveRegistry):
         )
         self.add_primitive(name, return_type, arg_types, category, semantics, pyspark_str, func=True)
 
+        name = f"/="
+        return_type = (PrimitiveType.TYPE_BOOLEAN, True)
+        arg_types = [(PrimitiveType.TYPE_INT, True), (PrimitiveType.TYPE_INT, True)]
+        category = Category.ARITHMETIC
+
+        pyspark_str = f"~{{0}}.eqNullSafe({{1}})"
+        
+        semantics = FuncSemantics(
+            name=f"/=",
+            target_type=PrimitiveType.TYPE_INT,
+            import_type=PrimitiveType.TYPE_INT,
+            weight=50,
+            symmetric=True
+        )
+        self.add_primitive(name, return_type, arg_types, category, semantics, pyspark_str, func=True)
+
         name = f"between"
         return_type = (PrimitiveType.TYPE_BOOLEAN, True)
         arg_types = [(PrimitiveType.TYPE_ANY, True), (PrimitiveType.TYPE_INT, False), (PrimitiveType.TYPE_INT, False)]
@@ -74,7 +90,8 @@ class ConditionsRegistry(BasePrimitiveRegistry):
         )
         self.add_primitive(name, return_type, arg_types, category, semantics, pyspark_str, func=True)
 
-        for op in [">", "<", ">=", "<="]:
+        dual_op = ["<", ">", "<=", ">="]
+        for i, op in enumerate([">", "<", ">=", "<="]):
             return_type = (PrimitiveType.TYPE_BOOLEAN, True)
             arg_types = [(PrimitiveType.TYPE_INT, None), (PrimitiveType.TYPE_INT, None)]
             category = Category.ARITHMETIC
@@ -85,7 +102,8 @@ class ConditionsRegistry(BasePrimitiveRegistry):
                 name=f"{op}",
                 target_type=PrimitiveType.TYPE_BOOLEAN,
                 import_type=PrimitiveType.TYPE_INT,
-                weight=50
+                weight=50,
+                dual_name=dual_op[i]
             )
             self.add_primitive(op, return_type, arg_types, category, semantics, pyspark_str, func=True)
 

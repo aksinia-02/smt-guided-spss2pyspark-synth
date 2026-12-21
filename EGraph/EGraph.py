@@ -44,7 +44,8 @@ class EGraph:
     def canonicalize(self, node: ENode) -> ENode:
         """Definition 2.2: canonicalize(f(a1, a2, ...)) = f(find(a1), find(a2), ...)."""
         canon_children = tuple(self.U.find(c) for c in node.children)
-        return ENode(node.op, children=canon_children, node_type=node.node_type)
+        print('Old node: ', node)
+        return ENode(node.op, children=canon_children, node_type=node.node_type, brackets=node.brackets)
 
     def _canon_ver(self, class_id: int) -> Verifier:
         return self.V[self.U.find(class_id)]

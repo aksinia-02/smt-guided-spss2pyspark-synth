@@ -43,7 +43,8 @@ class ArithmeticFunctionRegistry(BasePrimitiveRegistry):
             name=f"-",
             target_type=PrimitiveType.TYPE_INT,
             import_type=PrimitiveType.TYPE_INT,
-            weight=50
+            weight=50,
+            associative=True
         )
         self.add_primitive(name, return_type, arg_types, category, semantics, pyspark_str, python_eval=python_eval, func=True)
 
@@ -59,7 +60,8 @@ class ArithmeticFunctionRegistry(BasePrimitiveRegistry):
             name=f"*",
             target_type=PrimitiveType.TYPE_INT,
             import_type=PrimitiveType.TYPE_INT,
-            weight=50
+            weight=50,
+            associative=True
         )
         self.add_primitive(name, return_type, arg_types, category, semantics, pyspark_str, python_eval=python_eval, func=True)
 

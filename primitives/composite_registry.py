@@ -257,25 +257,26 @@ class MasterPrimitiveRegistry:
             if len(date_prim.arg_types) == 0:
                 result = date_prim.get_semantic_prim([])
             else:
-                #TODO extend for multiply params
                 # print('To evaluate')
                 # print(date_prim)
                 if len(children) > 0:
                     param_flag = True
                     result = date_prim.get_semantic_prim(children)
                     #result_eval = 
+                else:
+                    continue
 
             if result[0] == semantic[0]:
-                print('FOUND')
+                # print('FOUND')
                 # print(result)
                 # print('FOR')
                 # print(semantic)
 
                 if result == semantic:
-                    print('FOUND')
-                    print(result)
-                    print('FOR')
-                    print(semantic)
+                    # print('FOUND')
+                    # print(result)
+                    # print('FOR')
+                    # print(semantic)
                     results.add(((date_prim,), param_flag))
                     #return [date_prim], param_flag
 

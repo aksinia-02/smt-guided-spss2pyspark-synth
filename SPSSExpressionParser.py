@@ -42,6 +42,7 @@ class BinaryOpNode(ASTNode):
     op: str
     left: ASTNode
     right: ASTNode
+    brackets: bool = False
 
 @dataclass
 class UnaryOpNode(ASTNode):
@@ -136,32 +137,32 @@ class SPSSExpressionParser:
     # then logical AND, 
     # and finally logical OR.
     @log_step
-    def parse(self) -> ASTNode:
+    def parse(self, brackets: bool = False) -> ASTNode:
         if self._peek()[0] == "IF":
-            return self._parse_if_expression()
-        return self._parse_or()
+            return self._parse_if_expression(brackets)
+        return self._parse_or(brackets)
 
     @log_step
-    def _parse_if_expression(self) -> ASTNode:
+    def _parse_if_expression(self, brackets: bool = False) -> ASTNode:
         self._consume("IF")
         conditions = []
         
-        cond = self._parse_or()
+        cond = self._parse_or(brackets)
         self._consume("THEN")
-        then_expr = self.parse()
+        then_expr = self.parse(brackets)
         conditions.append((cond, then_expr))
         
         else_expr = None
         while self._peek()[0] == "ELSEIF":
             self._consume("ELSEIF")
-            elif_cond = self._parse_or()
+            elif_cond = self._parse_or(brackets)
             self._consume("THEN")
-            elif_expr = self.parse()
+            elif_expr = self.parse(brackets)
             conditions.append((elif_cond, elif_expr))
 
         if self._peek()[0] == "ELSE":
             self._consume("ELSE")
-            else_expr = self.parse()
+            else_expr = self.parse(brackets)
 
         self._consume("ENDIF")
         return IfElseNode(conditions=conditions, else_expr=else_expr)
@@ -169,66 +170,66 @@ class SPSSExpressionParser:
     # The binary operations are OR, AND, comparisons (=, !=, <, <=, >, >=), additive (+ and -), and multiplicative (* and /).
 
     @log_step
-    def _parse_or(self) -> ASTNode:
-        left = self._parse_and()
+    def _parse_or(self, brackets: bool = False) -> ASTNode:
+        left = self._parse_and(brackets)
         while self._peek()[0] == "OR":
             _, op = self._consume("OR")
-            right = self._parse_and()
-            left = BinaryOpNode(op=op.lower(), left=left, right=right)
+            right = self._parse_and(brackets)
+            left = BinaryOpNode(op=op.lower(), left=left, right=right, brackets=brackets)
         return left
 
     # --- Precedence Level 2: Logical AND ---
     @log_step
-    def _parse_and(self) -> ASTNode:
-        left = self._parse_not()
+    def _parse_and(self, brackets: bool = False) -> ASTNode:
+        left = self._parse_not(brackets)
         while self._peek()[0] == "AND":
             _, op = self._consume("AND")
-            right = self._parse_not()
-            left = BinaryOpNode(op=op.lower(), left=left, right=right)
+            right = self._parse_not(brackets)
+            left = BinaryOpNode(op=op.lower(), left=left, right=right, brackets=brackets)
         return left
 
-    def _parse_not(self) -> ASTNode:
+    def _parse_not(self, brackets: bool = False) -> ASTNode:
         if self._peek()[0] == "NOT":
             _, op = self._consume("NOT")
-            operand = self._parse_not()
+            operand = self._parse_not(brackets)
             return UnaryOpNode(op="not", operand=operand)
-        return self._parse_relational()
+        return self._parse_relational(brackets)
 
     # --- Precedence Level 3: Comparisons (=, !=, <, <=, >, >=) ---
     @log_step
-    def _parse_relational(self) -> ASTNode:
-        left = self._parse_additive()
+    def _parse_relational(self, brackets: bool = False) -> ASTNode:
+        left = self._parse_additive(brackets)
         relational_tokens = {"EQ", "NEQ", "LT", "LTE", "GT", "GTE"}
         
         while self._peek()[0] in relational_tokens:
             _, op = self._consume()
-            right = self._parse_additive()
-            left = BinaryOpNode(op=op, left=left, right=right)
+            right = self._parse_additive(brackets)
+            left = BinaryOpNode(op=op, left=left, right=right, brackets=brackets)
         return left
 
     # --- Precedence Level 4: Additive Operations (+ and -) ---
     @log_step
-    def _parse_additive(self) -> ASTNode:
-        left = self._parse_multiplicative()
+    def _parse_additive(self, brackets: bool = False) -> ASTNode:
+        left = self._parse_multiplicative(brackets)
         while self._peek()[0] in ("PLUS", "MINUS", "CONCAT"):
             _, op = self._consume()
-            right = self._parse_multiplicative()
-            left = BinaryOpNode(op=op, left=left, right=right)
+            right = self._parse_multiplicative(brackets)
+            left = BinaryOpNode(op=op, left=left, right=right, brackets=brackets)
         return left
 
     # --- Precedence Level 5: Multiplicative Operations (* and /) ---
     @log_step
-    def _parse_multiplicative(self) -> ASTNode:
-        left = self._parse_primary()
+    def _parse_multiplicative(self, brackets: bool = False) -> ASTNode:
+        left = self._parse_primary(brackets)
         while self._peek()[0] in ("MUL", "DIV"):
             _, op = self._consume()
-            right = self._parse_primary()
-            left = BinaryOpNode(op=op, left=left, right=right)
+            right = self._parse_primary(brackets)
+            left = BinaryOpNode(op=op, left=left, right=right, brackets=brackets)
         return left
 
     # --- Precedence Level 6: Primaries (Literals, Params, Functions, Parentheses) ---
     @log_step
-    def _parse_primary(self) -> ASTNode:
+    def _parse_primary(self, brackets: bool = False) -> ASTNode:
         kind, val = self._peek()
 
         if kind == "UNDEF":
@@ -271,7 +272,7 @@ class SPSSExpressionParser:
 
         elif kind == "LPAREN":
             self._consume("LPAREN")
-            node = self.parse()
+            node = self.parse(brackets=True)
             self._consume("RPAREN")
             return node
 
@@ -292,7 +293,7 @@ class SPSSExpressionParser:
         space = "  " * indent
 
         if isinstance(node, BinaryOpNode):
-            print(f"{space}BinaryOpNode(op='{node.op}')")
+            print(f"{space}BinaryOpNode(op='{node.op}', brackets={node.brackets})")
             self.print_ast(node.left, indent + 1)
             self.print_ast(node.right, indent + 1)
 
